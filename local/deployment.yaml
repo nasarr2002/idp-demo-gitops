@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: idp-demo-app
-          image: nas20/idp-demo-app:latest
+          image: nas20/idp-demo-app:fbb89a20ae187a178fa6f2878d888195e3d3635b
           imagePullPolicy: Always
           ports:
             - containerPort: 3000
