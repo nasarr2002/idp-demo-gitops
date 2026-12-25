@@ -1,0 +1,46 @@
+# Refuse les pods dont l'image idp-demo-app n'a pas ete signee
+# par le pipeline GitHub Actions du projet (branche main).
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: images-signees
+spec:
+  # Controle sur les pods seulement : les Deployments restent
+  # identiques a Git, donc pas d'ecart signale par Argo CD.
+  autogen:
+    podControllers:
+      controllers: []
+  webhookConfiguration:
+    timeoutSeconds: 30
+  failurePolicy: Fail
+  validationActions:
+    - Deny
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: default
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchImageReferences:
+    - glob: "docker.io/nas20/idp-demo-app*"
+    - glob: "nas20/idp-demo-app*"
+  attestors:
+    - name: pipeline
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/nasarr2002/idp-demo-app/.github/workflows/docker-build-push.yml@refs/heads/main
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validationConfigurations:
+    mutateDigest: true
+    verifyDigest: true
+    required: true
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.pipeline])).all(e, e > 0)
+      message: "Image refusee : elle n'est pas signee par le pipeline du projet."
