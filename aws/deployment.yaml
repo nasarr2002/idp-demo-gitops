@@ -23,8 +23,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: idp-demo-app
-          # Version remplacee par le pipeline (SHA du commit)
-          image: nas20/idp-demo-app:fcd5fa4bbd17d31a1915fae2550cd026ea546a5e
+          # Version : voir version/kustomization.yaml
+          image: nas20/idp-demo-app
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000

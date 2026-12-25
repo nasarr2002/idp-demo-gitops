@@ -17,7 +17,8 @@ spec:
     spec:
       containers:
         - name: idp-demo-app
-          image: nas20/idp-demo-app:fcd5fa4bbd17d31a1915fae2550cd026ea546a5e
+          # Version : voir version/kustomization.yaml
+          image: nas20/idp-demo-app
           imagePullPolicy: Always
           ports:
             - containerPort: 3000

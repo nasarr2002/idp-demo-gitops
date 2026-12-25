@@ -1,0 +1,10 @@
+# Version et nombre de copies deployes dans cet environnement.
+# Modifie par le pipeline (local) ou par Backstage (local et aws).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+images:
+  - name: nas20/idp-demo-app
+    newTag: fcd5fa4bbd17d31a1915fae2550cd026ea546a5e
+replicas:
+  - name: idp-demo-app
+    count: 2
