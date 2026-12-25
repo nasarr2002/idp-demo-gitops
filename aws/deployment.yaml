@@ -24,7 +24,7 @@ spec:
       containers:
         - name: idp-demo-app
           # Version remplacee par le pipeline (SHA du commit)
-          image: nas20/idp-demo-app:fbb89a20ae187a178fa6f2878d888195e3d3635b
+          image: nas20/idp-demo-app:12eca08208cf8f15000e9291bd3b8459b4c8c51e
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
