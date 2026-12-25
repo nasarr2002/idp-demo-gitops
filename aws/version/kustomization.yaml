@@ -4,7 +4,7 @@ apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 images:
   - name: nas20/idp-demo-app
-    newTag: fcd5fa4bbd17d31a1915fae2550cd026ea546a5e
+    newTag: 74334be69ac0a4896c17cf3a4f7040f7f872272f
 replicas:
   - name: idp-demo-app
     count: 2
