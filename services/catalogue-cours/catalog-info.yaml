@@ -1,0 +1,25 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: catalogue-cours
+  description: "Catalogue des cours du master"
+  annotations:
+    github.com/project-slug: nasarr2002/catalogue-cours
+    backstage.io/kubernetes-label-selector: app=catalogue-cours
+    backstage.io/kubernetes-namespace: services
+    argocd/app-name: svc-catalogue-cours
+  links:
+    - url: https://github.com/nasarr2002/catalogue-cours
+      title: Code source
+      icon: github
+    - url: https://github.com/nasarr2002/catalogue-cours/actions
+      title: Pipeline
+      icon: github
+    - url: https://localhost:8082/applications/argocd/svc-catalogue-cours
+      title: Argo CD (local)
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/platform-team
+  system: idp-platform
