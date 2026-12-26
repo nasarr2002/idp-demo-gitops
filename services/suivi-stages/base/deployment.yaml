@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: suivi-stages
+  labels:
+    app: suivi-stages
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: suivi-stages
+  template:
+    metadata:
+      labels:
+        app: suivi-stages
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: suivi-stages
+          # Version : voir local/version ou aws/version
+          image: nas20/suivi-stages
+          ports:
+            - containerPort: 3000
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 192Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 3000
+            periodSeconds: 20

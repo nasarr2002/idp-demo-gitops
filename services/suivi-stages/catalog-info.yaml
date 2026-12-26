@@ -1,0 +1,25 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: suivi-stages
+  description: "Suivi des stages du master"
+  annotations:
+    github.com/project-slug: nasarr2002/suivi-stages
+    backstage.io/kubernetes-label-selector: app=suivi-stages
+    backstage.io/kubernetes-namespace: services
+    argocd/app-name: svc-suivi-stages
+  links:
+    - url: https://github.com/nasarr2002/suivi-stages
+      title: Code source
+      icon: github
+    - url: https://github.com/nasarr2002/suivi-stages/actions
+      title: Pipeline
+      icon: github
+    - url: https://localhost:8082/applications/argocd/svc-suivi-stages
+      title: Argo CD (local)
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/platform-team
+  system: idp-platform
