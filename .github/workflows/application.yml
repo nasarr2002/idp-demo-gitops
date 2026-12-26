@@ -1,0 +1,228 @@
+name: Pipeline DevSecOps commun
+
+# Appele par chaque application creee depuis Backstage.
+# L'application ne choisit ni les controles, ni le nom de son image.
+on:
+  workflow_call:
+    secrets:
+      DOCKERHUB_TOKEN:
+        required: true
+      GITOPS_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.repository }}
+
+env:
+  APP: ${{ github.event.repository.name }}
+  IMAGE: nas20/${{ github.event.repository.name }}
+  # Cosign signe au nom de ce pipeline commun, pas de l'application
+  IDENTITE: https://github.com/nasarr2002/idp-demo-gitops/.github/workflows/application.yml@refs/heads/main
+
+jobs:
+  semgrep:
+    name: 1 - SAST Semgrep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Analyse statique (bloquante sur severite ERROR)
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src semgrep/semgrep \
+            semgrep scan --config auto --severity ERROR --error --json-output=semgrep-report.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: semgrep-sast-report
+          path: semgrep-report.json
+
+  image:
+    name: 2 - Build, test, DAST, scan, publication, signature
+    runs-on: ubuntu-latest
+    needs: semgrep
+    if: github.ref == 'refs/heads/main' && github.event.repository.name != 'idp-demo-app'
+    permissions:
+      contents: read
+      id-token: write # identite du workflow, utilisee par Cosign
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Construction de l'image
+        run: docker build --build-arg APP_VERSION=$GITHUB_SHA -t "$IMAGE:$GITHUB_SHA" .
+
+      - name: Test de l'application
+        run: |
+          docker network create test
+          docker run -d --name app --network test -p 3000:3000 "$IMAGE:$GITHUB_SHA"
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/ -o page.html
+          grep -q "$GITHUB_SHA" page.html
+
+      - name: DAST OWASP ZAP (analyse passive de l'application lancee)
+        run: |
+          mkdir -p zap && chmod 777 zap
+          # FAIL : bloque le pipeline. Les autres alertes restent dans le rapport.
+          {
+            printf '10023\tFAIL\t(messages de debogage visibles)\n'
+            printf '10062\tFAIL\t(donnees personnelles exposees)\n'
+            printf '10033\tFAIL\t(liste de fichiers visible)\n'
+            printf '90022\tFAIL\t(erreur interne visible)\n'
+          } > zap/regles.conf
+          docker run --rm --network test -v "$PWD/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            -t http://app:3000/ -c regles.conf -I \
+            -r rapport-zap.html -J rapport-zap.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zap-dast-report
+          path: zap/rapport-zap.*
+
+      - name: Journaux en cas d'echec
+        if: failure()
+        run: docker logs app || true
+
+      - name: Scan de vulnerabilites Trivy (bloquant)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          format: table
+          output: trivy-report.txt
+          exit-code: 1
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+
+      - name: Affichage du rapport Trivy
+        if: always()
+        run: cat trivy-report.txt || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: trivy-security-report
+          path: trivy-report.txt
+
+      - name: Connexion a Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: nas20
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Publication de l'image testee et scannee
+        run: |
+          docker push "$IMAGE:$GITHUB_SHA"
+          REF=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")
+          case "$REF" in
+            *@sha256:*) echo "IMAGE_REF=$REF" >> "$GITHUB_ENV" ;;
+            *) echo "Empreinte de l'image introuvable"; exit 1 ;;
+          esac
+
+      - name: Installation de Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+
+      - name: Signature de l'image avec Cosign (sans cle)
+        run: cosign sign --yes "$IMAGE_REF"
+
+      - name: Verification de la signature
+        run: |
+          # Docker Hub peut mettre un moment a rendre la signature visible
+          for essai in $(seq 1 10); do
+            if cosign verify "$IMAGE_REF" \
+              --certificate-identity "$IDENTITE" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com; then
+              exit 0
+            fi
+            echo "Essai $essai : signature pas encore verifiee"
+            sleep 15
+          done
+          echo "Signature non verifiee apres 10 essais"
+          exit 1
+
+  gitops:
+    name: 3 - Deploiement en local par le depot GitOps
+    runs-on: ubuntu-latest
+    needs: image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: application
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nasarr2002/idp-demo-gitops
+          path: gitops
+          token: ${{ secrets.GITOPS_TOKEN }}
+
+      # Seul le local suit le pipeline. AWS se deploie depuis Backstage.
+      - name: Configuration et nouvelle version dans l'environnement local
+        run: |
+          cd gitops
+          s="services/$APP"
+          mkdir -p "$s/local/version" "$s/aws"
+          rm -rf "$s/base"
+          cp -r ../application/gitops/base "$s/base"
+          cp ../application/gitops/catalog-info.yaml "$s/"
+          cp ../application/gitops/local/kustomization.yaml "$s/local/"
+          cp ../application/gitops/aws/kustomization.yaml "$s/aws/"
+
+          v="$s/local/version/kustomization.yaml"
+          if [ ! -f "$v" ]; then
+            {
+              echo "# Version et nombre de copies deployes dans cet environnement."
+              echo "apiVersion: kustomize.config.k8s.io/v1alpha1"
+              echo "kind: Component"
+              echo "images:"
+              echo "  - name: $IMAGE"
+              echo "    newTag: a-remplacer"
+              echo "replicas:"
+              echo "  - name: $APP"
+              echo "    count: 1"
+            } > "$v"
+          fi
+          sed -i "s#newTag: .*#newTag: $GITHUB_SHA#" "$v"
+          grep -q "newTag: $GITHUB_SHA" "$v"
+          kubectl kustomize "$s/local" > /dev/null
+
+          {
+            echo "apiVersion: argoproj.io/v1alpha1"
+            echo "kind: Application"
+            echo "metadata:"
+            echo "  name: svc-$APP"
+            echo "  namespace: argocd"
+            echo "  finalizers:"
+            echo "    - resources-finalizer.argocd.argoproj.io"
+            echo "spec:"
+            echo "  project: default"
+            echo "  source:"
+            echo "    repoURL: https://github.com/nasarr2002/idp-demo-gitops.git"
+            echo "    targetRevision: main"
+            echo "    path: $s/local"
+            echo "  destination:"
+            echo "    server: https://kubernetes.default.svc"
+            echo "    namespace: services"
+            echo "  syncPolicy:"
+            echo "    automated:"
+            echo "      prune: true"
+            echo "      selfHeal: true"
+            echo "    syncOptions:"
+            echo "      - CreateNamespace=true"
+          } > "argocd/services/$APP.yaml"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$s" "argocd/services/$APP.yaml"
+          git diff --cached --quiet || git commit -m "Deploiement de la version $GITHUB_SHA" -m "Application $APP"
+          # Une autre application a pu pousser entre-temps
+          git push || { git pull --rebase && git push; }
