@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: emploi-du-temps
+  labels:
+    app: emploi-du-temps
+spec:
+  selector:
+    app: emploi-du-temps
+  ports:
+    - port: 80
+      targetPort: 3000

@@ -1,0 +1,7 @@
+# version/ est ecrit par le pipeline (local) ou par Backstage (local et aws)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+components:
+  - version

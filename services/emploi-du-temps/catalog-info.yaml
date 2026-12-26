@@ -1,0 +1,25 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: emploi-du-temps
+  description: "Gestion emploi du temps master"
+  annotations:
+    github.com/project-slug: nasarr2002/emploi-du-temps
+    backstage.io/kubernetes-label-selector: app=emploi-du-temps
+    backstage.io/kubernetes-namespace: services
+    argocd/app-name: svc-emploi-du-temps
+  links:
+    - url: https://github.com/nasarr2002/emploi-du-temps
+      title: Code source
+      icon: github
+    - url: https://github.com/nasarr2002/emploi-du-temps/actions
+      title: Pipeline
+      icon: github
+    - url: https://localhost:8082/applications/argocd/svc-emploi-du-temps
+      title: Argo CD (local)
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/platform-team
+  system: idp-platform
