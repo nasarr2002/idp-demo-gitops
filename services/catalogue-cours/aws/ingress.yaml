@@ -1,0 +1,21 @@
+# Adresse publique, ecrite par la plateforme (plateforme/adresse-aws.sh).
+# Traefik, la porte d'entree du serveur, envoie cette adresse vers l'application.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: catalogue-cours
+  labels:
+    app: catalogue-cours
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: catalogue-cours.idp-master.duckdns.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: catalogue-cours
+                port:
+                  number: 80

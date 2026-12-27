@@ -217,6 +217,8 @@ jobs:
           # Avec une base : aussi son mot de passe chiffre (base-secret.yaml)
           cp ../application/gitops/local/*.yaml "$s/local/"
           cp ../application/gitops/aws/*.yaml "$s/aws/"
+          # Adresse publique sur AWS, la meme regle pour toutes les applications
+          bash plateforme/adresse-aws.sh "$APP" "$s/aws" "$APP"
 
           v="$s/local/version/kustomization.yaml"
           if [ ! -f "$v" ]; then
