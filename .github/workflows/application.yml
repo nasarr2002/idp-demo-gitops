@@ -1,9 +1,26 @@
 name: Pipeline DevSecOps commun
 
-# Appele par chaque application creee depuis Backstage.
+# Appele par chaque application creee ou importee depuis Backstage.
 # L'application ne choisit ni les controles, ni le nom de son image.
 on:
   workflow_call:
+    inputs:
+      port:
+        description: Port ecoute par l'application
+        type: number
+        default: 3000
+      chemin:
+        description: Page qui repond quand l'application marche
+        type: string
+        default: /
+      version-affichee:
+        description: La page contient-elle la version (modele de la plateforme) ?
+        type: boolean
+        default: true
+      base:
+        description: L'application a-t-elle une base PostgreSQL ?
+        type: boolean
+        default: false
     secrets:
       DOCKERHUB_TOKEN:
         required: true
@@ -19,6 +36,8 @@ concurrency:
 env:
   APP: ${{ github.event.repository.name }}
   IMAGE: nas20/${{ github.event.repository.name }}
+  PORT: ${{ inputs.port }}
+  CHEMIN: ${{ inputs.chemin }}
   # Cosign signe au nom de ce pipeline commun, pas de l'application
   IDENTITE: https://github.com/nasarr2002/idp-demo-gitops/.github/workflows/application.yml@refs/heads/main
 
@@ -59,11 +78,32 @@ jobs:
         run: docker build --build-arg APP_VERSION=$GITHUB_SHA -t "$IMAGE:$GITHUB_SHA" .
 
       - name: Test de l'application
+        env:
+          BASE: ${{ inputs.base }}
+          VERSION_AFFICHEE: ${{ inputs.version-affichee }}
         run: |
           docker network create test
-          docker run -d --name app --network test -p 3000:3000 "$IMAGE:$GITHUB_SHA"
-          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/ -o page.html
-          grep -q "$GITHUB_SHA" page.html
+          connexion=()
+          if [ "$BASE" = true ]; then
+            # Base jetable : elle disparait avec la machine du pipeline
+            mdp=$(openssl rand -hex 24)
+            docker run -d --name base --network test -e POSTGRES_USER=app -e POSTGRES_DB=app \
+              -e POSTGRES_PASSWORD="$mdp" postgres:16-alpine
+            for _ in $(seq 30); do
+              docker exec base pg_isready -q -h 127.0.0.1 -U app && break
+              sleep 2
+            done
+            connexion=(-e DB_HOST=base -e DB_PORT=5432 -e DB_NAME=app -e DB_USER=app -e DB_PASSWORD="$mdp"
+              -e DATABASE_URL="postgresql://app:$mdp@base:5432/app")
+          fi
+          # Memes restrictions que dans Kubernetes
+          docker run -d --name app --network test -p "3000:$PORT" -e PORT "${connexion[@]}" \
+            --user 1000 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            "$IMAGE:$GITHUB_SHA"
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors "http://localhost:3000$CHEMIN" -o page.html
+          if [ "$VERSION_AFFICHEE" = true ]; then
+            grep -q "$GITHUB_SHA" page.html
+          fi
 
       - name: DAST OWASP ZAP (analyse passive de l'application lancee)
         run: |
@@ -77,7 +117,7 @@ jobs:
           } > zap/regles.conf
           docker run --rm --network test -v "$PWD/zap:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
-            -t http://app:3000/ -c regles.conf -I \
+            -t "http://app:$PORT$CHEMIN" -c regles.conf -I \
             -r rapport-zap.html -J rapport-zap.json
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -174,8 +214,9 @@ jobs:
           rm -rf "$s/base"
           cp -r ../application/gitops/base "$s/base"
           cp ../application/gitops/catalog-info.yaml "$s/"
-          cp ../application/gitops/local/kustomization.yaml "$s/local/"
-          cp ../application/gitops/aws/kustomization.yaml "$s/aws/"
+          # Avec une base : aussi son mot de passe chiffre (base-secret.yaml)
+          cp ../application/gitops/local/*.yaml "$s/local/"
+          cp ../application/gitops/aws/*.yaml "$s/aws/"
 
           v="$s/local/version/kustomization.yaml"
           if [ ! -f "$v" ]; then
