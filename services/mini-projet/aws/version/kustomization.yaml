@@ -1,0 +1,10 @@
+# Version et nombre de copies deployes dans cet environnement.
+# Modifie par le pipeline (local) ou par Backstage (local et aws).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+images:
+  - name: nas20/mini-projet
+    newTag: 03fbc266dbaa394a4b62ede94e2367b1ed4c7883
+replicas:
+  - name: mini-projet
+    count: 2
