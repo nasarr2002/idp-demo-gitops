@@ -1,0 +1,97 @@
+# Base PostgreSQL de l'application. Le mot de passe n'est pas ici :
+# il est chiffre dans local/base-secret.yaml et aws/base-secret.yaml.
+# Le volume des donnees reste entre deux versions, et meme si la base est retiree de Git.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mini-projet-db
+  labels:
+    app: mini-projet
+spec:
+  serviceName: mini-projet-db
+  replicas: 1
+  selector:
+    matchLabels:
+      base: mini-projet
+  template:
+    metadata:
+      labels:
+        base: mini-projet
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: mini-projet-db
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 5
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: donnees
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: donnees
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mini-projet-db
+spec:
+  selector:
+    base: mini-projet
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+# Seule l'application peut joindre sa base
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mini-projet-db
+spec:
+  podSelector:
+    matchLabels:
+      base: mini-projet
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: mini-projet
+      ports:
+        - protocol: TCP
+          port: 5432

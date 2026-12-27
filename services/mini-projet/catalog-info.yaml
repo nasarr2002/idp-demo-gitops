@@ -1,0 +1,25 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mini-projet
+  description: "Projet de fin de module"
+  annotations:
+    github.com/project-slug: nasarr2002/mini-projet
+    backstage.io/kubernetes-label-selector: app=mini-projet
+    backstage.io/kubernetes-namespace: services
+    argocd/app-name: svc-mini-projet
+  links:
+    - url: https://github.com/nasarr2002/mini-projet
+      title: Code source
+      icon: github
+    - url: https://github.com/nasarr2002/mini-projet/actions
+      title: Pipeline
+      icon: github
+    - url: https://localhost:8082/applications/argocd/svc-mini-projet
+      title: Argo CD (local)
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/platform-team
+  system: idp-platform

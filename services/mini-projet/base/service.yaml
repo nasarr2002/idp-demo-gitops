@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mini-projet
+  labels:
+    app: mini-projet
+spec:
+  selector:
+    app: mini-projet
+  ports:
+    - port: 80
+      targetPort: 3000
