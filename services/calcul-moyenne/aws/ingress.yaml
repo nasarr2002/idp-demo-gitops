@@ -1,0 +1,21 @@
+# Adresse publique, ecrite par la plateforme (plateforme/adresse-aws.sh).
+# Traefik, la porte d'entree du serveur, envoie cette adresse vers l'application.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: calcul-moyenne
+  labels:
+    app: calcul-moyenne
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: calcul-moyenne.idp-master.duckdns.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: calcul-moyenne
+                port:
+                  number: 80

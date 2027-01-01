@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: calcul-moyenne
+  labels:
+    app: calcul-moyenne
+spec:
+  selector:
+    app: calcul-moyenne
+  ports:
+    - port: 80
+      targetPort: 3000

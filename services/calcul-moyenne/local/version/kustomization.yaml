@@ -1,0 +1,9 @@
+# Version et nombre de copies deployes dans cet environnement.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+images:
+  - name: nas20/calcul-moyenne
+    newTag: 05e04b0ffc922c2b559e8ca306334bd48e3a4bbc
+replicas:
+  - name: calcul-moyenne
+    count: 1

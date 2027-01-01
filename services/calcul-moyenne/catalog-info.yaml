@@ -1,0 +1,25 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: calcul-moyenne
+  description: "Calcul de la moyenne d'un étudiant"
+  annotations:
+    github.com/project-slug: nasarr2002/calcul-moyenne
+    backstage.io/kubernetes-label-selector: app=calcul-moyenne
+    backstage.io/kubernetes-namespace: services
+    argocd/app-name: svc-calcul-moyenne
+  links:
+    - url: https://github.com/nasarr2002/calcul-moyenne
+      title: Code source
+      icon: github
+    - url: https://github.com/nasarr2002/calcul-moyenne/actions
+      title: Pipeline
+      icon: github
+    - url: https://localhost:8082/applications/argocd/svc-calcul-moyenne
+      title: Argo CD (local)
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/platform-team
+  system: idp-platform
