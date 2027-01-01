@@ -1,0 +1,24 @@
+# Adresse locale, ecrite par la plateforme (plateforme/adresse-locale.sh).
+# Traefik, la porte d'entree de K3s, envoie cette adresse vers l'application.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gestion-notes-idp-local
+  labels:
+    app: gestion-notes
+  annotations:
+    # Un cluster sans Traefik (Kind) ne doit pas attendre cette adresse
+    argocd.argoproj.io/ignore-healthcheck: "true"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: gestion-notes.idp.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gestion-notes
+                port:
+                  number: 80

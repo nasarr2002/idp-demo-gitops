@@ -1,0 +1,25 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: gestion-notes
+  description: "Gestion des notes des étudiants"
+  annotations:
+    github.com/project-slug: nasarr2002/gestion-notes
+    backstage.io/kubernetes-label-selector: app=gestion-notes
+    backstage.io/kubernetes-namespace: services
+    argocd/app-name: svc-gestion-notes
+  links:
+    - url: https://github.com/nasarr2002/gestion-notes
+      title: Code source
+      icon: github
+    - url: https://github.com/nasarr2002/gestion-notes/actions
+      title: Pipeline
+      icon: github
+    - url: https://localhost:8082/applications/argocd/svc-gestion-notes
+      title: Argo CD (local)
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/platform-team
+  system: idp-platform
