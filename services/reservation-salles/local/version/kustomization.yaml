@@ -1,0 +1,9 @@
+# Version et nombre de copies deployes dans cet environnement.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+images:
+  - name: nas20/reservation-salles
+    newTag: 367137618c6b5ea36bec7a3260f5361c18555cb8
+replicas:
+  - name: reservation-salles
+    count: 1

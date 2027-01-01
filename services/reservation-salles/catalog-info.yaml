@@ -1,0 +1,25 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: reservation-salles
+  description: "Réservation des salles de cours"
+  annotations:
+    github.com/project-slug: nasarr2002/reservation-salles
+    backstage.io/kubernetes-label-selector: app=reservation-salles
+    backstage.io/kubernetes-namespace: services
+    argocd/app-name: svc-reservation-salles
+  links:
+    - url: https://github.com/nasarr2002/reservation-salles
+      title: Code source
+      icon: github
+    - url: https://github.com/nasarr2002/reservation-salles/actions
+      title: Pipeline
+      icon: github
+    - url: https://localhost:8082/applications/argocd/svc-reservation-salles
+      title: Argo CD (local)
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/platform-team
+  system: idp-platform

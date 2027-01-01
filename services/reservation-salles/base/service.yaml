@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: reservation-salles
+  labels:
+    app: reservation-salles
+spec:
+  selector:
+    app: reservation-salles
+  ports:
+    - port: 80
+      targetPort: 3000
