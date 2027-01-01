@@ -1,0 +1,10 @@
+# Version et nombre de copies deployes dans cet environnement.
+# Modifie par le pipeline (local) ou par Backstage (local et aws).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+images:
+  - name: nas20/gestion-notes
+    newTag: 38f6980acdcd5c08cc8a1437a005139a8c67e30f
+replicas:
+  - name: gestion-notes
+    count: 2
